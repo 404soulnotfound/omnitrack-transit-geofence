@@ -90,9 +90,5 @@ pytest tests/
 
 ---
 
-## 💡 SDE Concepts Demonstrated in this Project
+## 💡 Live Site Link
 
-1. **Graph Theory & Algorithmic Search:** Implementation of A* with admissible heuristics across heterogeneous directed multigraphs.
-2. **Computational Geometry:** Ray-Casting algorithm for point-in-polygon verification and Great-Circle spherical Haversine math.
-3. **Real-time Event-Driven Architecture:** Asynchronous WebSockets stream broadcasting telemetry ticks and alert triggers.
-4. **State Machine Design:** Tracking asset boundary crossing transitions (`OUTSIDE` <-> `INSIDE`) without false-positive flutter.
