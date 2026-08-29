@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OmniTrack | Multimodal Transit & Geospatial Geofence Engine</title>
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Leaflet Draw Plugin -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css"/>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- Top Telemetry & Header Bar -->
+        <header class="top-nav">
+            <div class="brand">
+                <i data-lucide="navigation" class="brand-icon"></i>
+                <div class="brand-text">
+                    <h1>OMNITRACK</h1>
+                    <span class="badge-sub">Multimodal Transit & Spatial Geofence Engine</span>
+                </div>
+            </div>
+            
+            <div class="metrics-bar">
+                <div class="metric-item">
+                    <span class="metric-label">TRACKED ASSETS</span>
+                    <span class="metric-value text-cyan" id="metric-assets">5</span>
+                </div>
+                <div class="metric-item">
+                    <span class="metric-label">ACTIVE GEOFENCES</span>
+                    <span class="metric-value text-amber" id="metric-geofences">4</span>
+                </div>
+                <div class="metric-item">
+                    <span class="metric-label">EVENTS FIRED</span>
+                    <span class="metric-value text-emerald" id="metric-events">0</span>
+                </div>
+                <div class="metric-item">
+                    <span class="metric-label">ROUTING LATENCY</span>
+                    <span class="metric-value text-purple" id="metric-latency">0.8 ms</span>
+                </div>
+                <div class="connection-status connected" id="ws-status">
+                    <span class="status-dot"></span>
+                    <span id="ws-status-text">LIVE STREAM</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <div class="workspace">
+            <!-- Sidebar Panel -->
+            <aside class="sidebar">
+                <!-- Navigation Tabs -->
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="routing-tab">
+                        <i data-lucide="route"></i> Multimodal Route
+                    </button>
+                    <button class="tab-btn" data-tab="geofence-tab">
+                        <i data-lucide="shield-alert"></i> Geofences
+                    </button>
+                    <button class="tab-btn" data-tab="assets-tab">
+                        <i data-lucide="crosshair"></i> Live Assets
+                    </button>
+                </div>
+
+                <!-- Tab 1: Multimodal Route Planner -->
+                <div class="tab-content active" id="routing-tab">
+                    <div class="card">
+                        <div class="card-header">
+                            <i data-lucide="compass"></i>
+                            <h3>Journey Planner (A* Engine)</h3>
+                        </div>
+                        <div class="form-group">
+                            <label>Origin Hub</label>
+                            <select id="route-origin" class="select-input"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Destination Hub</label>
+                            <select id="route-destination" class="select-input"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Optimization Goal</label>
+                            <div class="criteria-selector">
+                                <label class="radio-pill active">
+                                    <input type="radio" name="criteria" value="fastest" checked> ⚡ Fastest
+                                </label>
+                                <label class="radio-pill">
+                                    <input type="radio" name="criteria" value="cheapest"> 💰 Cheapest
+                                </label>
+                                <label class="radio-pill">
+                                    <input type="radio" name="criteria" value="eco"> 🌱 Eco
+                                </label>
+                            </div>
+                        </div>
+                        <button id="btn-plan-route" class="btn btn-primary">
+                            <i data-lucide="play"></i> Compute Optimal Route
+                        </button>
+                    </div>
+
+                    <!-- Route Result Display -->
+                    <div id="route-results" class="card result-card hidden">
+                        <div class="route-summary">
+                            <div class="summary-stat">
+                                <span class="label">Total Duration</span>
+                                <span class="val text-cyan" id="res-duration">-</span>
+                            </div>
+                            <div class="summary-stat">
+                                <span class="label">Estimated Cost</span>
+                                <span class="val text-emerald" id="res-cost">-</span>
+                            </div>
+                            <div class="summary-stat">
+                                <span class="label">Carbon Footprint</span>
+                                <span class="val text-amber" id="res-co2">-</span>
+                            </div>
+                        </div>
+                        <h4 class="section-title">Intermodal Itinerary Legs</h4>
+                        <div id="legs-timeline" class="timeline"></div>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Geofence Manager -->
+                <div class="tab-content" id="geofence-tab">
+                    <div class="card">
+                        <div class="card-header">
+                            <i data-lucide="shield-check"></i>
+                            <h3>Spatial Geofence Management</h3>
+                        </div>
+                        <p class="helper-text">
+                            Use map drawing tools (top-right of map) or the quick creators below to establish security perimeters and athlete checkpoints.
+                        </p>
+                        <div class="geofence-tools">
+                            <button id="btn-draw-circle" class="btn btn-secondary">
+                                <i data-lucide="circle-dot"></i> Draw Radial Perimeter
+                            </button>
+                            <button id="btn-draw-polygon" class="btn btn-secondary">
+                                <i data-lucide="hexagon"></i> Draw Custom Polygon
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h4 class="section-title">Active Geofences (<span id="geofence-count">0</span>)</h4>
+                        <div id="geofence-list" class="geofence-list"></div>
+                    </div>
+                </div>
+
+                <!-- Tab 3: Live Assets Telemetry -->
+                <div class="tab-content" id="assets-tab">
+                    <div class="card">
+                        <div class="card-header">
+                            <i data-lucide="radar"></i>
+                            <h3>Live Telemetry Stream</h3>
+                        </div>
+                        <div id="assets-list" class="assets-feed"></div>
+                    </div>
+                </div>
+
+                <!-- Real-time Alerts Drawer -->
+                <div class="card alerts-card">
+                    <div class="card-header">
+                        <i data-lucide="bell-ring" class="text-amber"></i>
+                        <h3>Real-time Geofence Trigger Feed</h3>
+                        <span class="live-tag">REALTIME</span>
+                    </div>
+                    <div id="alerts-container" class="alerts-feed">
+                        <div class="empty-state">No geofence trigger events detected yet.</div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Map Viewport -->
+            <main class="map-container">
+                <div id="map"></div>
+                <!-- Map Layer Switcher / Legend -->
+                <div class="map-legend">
+                    <div class="legend-item"><span class="legend-color flight"></span> Flight Corridor</div>
+                    <div class="legend-item"><span class="legend-color train"></span> Bullet Rail</div>
+                    <div class="legend-item"><span class="legend-color metro"></span> Subway / Metro</div>
+                    <div class="legend-item"><span class="legend-color cab"></span> City Shuttle</div>
+                    <div class="legend-item"><span class="legend-color runner"></span> Marathon Route</div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/static/js/map.js"></script>
+    <script src="/static/js/geofence.js"></script>
+    <script src="/static/js/app.js"></script>
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
+</html>
