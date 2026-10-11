@@ -28,32 +28,35 @@ function initMap() {
     mapInstance = L.map('map', {
         zoomControl: false,
         attributionControl: false
-    }).setView([28.6139, 77.2090], 6);
+    }).setView([24.0, 54.0], 4);
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    // Use OpenStreetMap tiles with dark styling — guaranteed free, no API key
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        subdomains: 'abcd'
+        className: 'dark-tiles'
     }).addTo(mapInstance);
+
+    // Apply CSS dark filter to tiles (keeps markers/popups bright)
+    const style = document.createElement('style');
+    style.textContent = '.dark-tiles { filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7); }';
+    document.head.appendChild(style);
 
     L.control.zoom({ position: 'topright' }).addTo(mapInstance);
 
     routeLayerGroup = L.layerGroup().addTo(mapInstance);
     geofenceLayerGroup = L.layerGroup().addTo(mapInstance);
     nodeMarkersGroup = L.layerGroup().addTo(mapInstance);
-
-    console.log("OmniTrack Map Initialized.");
 }
 
 function renderTransitNodes(nodes) {
     nodeMarkersGroup.clearLayers();
-    
+
     nodes.forEach(node => {
         const isAirport = node.node_type === 'AIRPORT';
         const isTrain = node.node_type === 'TRAIN_STATION';
-        
         const color = isAirport ? '#38BDF8' : (isTrain ? '#F59E0B' : '#10B981');
         const icon = isAirport ? '✈️' : (isTrain ? '🚉' : '📍');
-        
+
         const marker = L.circleMarker([node.lat, node.lng], {
             radius: isAirport ? 7 : 5,
             fillColor: color,
@@ -62,9 +65,9 @@ function renderTransitNodes(nodes) {
             opacity: 0.9,
             fillOpacity: 0.85
         });
-        
+
         marker.bindPopup(`
-            <div style="color: #0F172A; font-family: sans-serif; font-size: 12px;">
+            <div style="color:#0F172A;font-family:sans-serif;font-size:12px;">
                 <strong>${icon} ${node.name}</strong><br>
                 <span>Code: <b>${node.code || node.id}</b> | ${node.city}, ${node.country}</span>
             </div>
@@ -85,18 +88,14 @@ function updateVehicleMarkers(assets) {
         if (!vehicleMarkers[asset_id]) {
             const customIcon = L.divIcon({
                 className: 'vehicle-marker',
-                html: `
-                    <div class="marker-inner" style="border-color: ${color};">
-                        <span style="transform: rotate(${heading}deg);">${emoji}</span>
-                    </div>
-                `,
-                iconSize: [32, 32],
-                iconAnchor: [16, 16]
+                html: `<div class="marker-inner" style="border-color:${color};"><span style="transform:rotate(${heading}deg);">${emoji}</span></div>`,
+                iconSize: [34, 34],
+                iconAnchor: [17, 17]
             });
 
             const marker = L.marker([lat, lng], { icon: customIcon });
             marker.bindPopup(`
-                <div style="color: #0F172A; font-size: 12px;">
+                <div style="color:#0F172A;font-size:12px;">
                     <strong>${emoji} ${label}</strong><br>
                     <span>Mode: ${mode}</span><br>
                     <span>Speed: ${Math.round(current_pos.speed_kmh)} km/h | Alt: ${Math.round(current_pos.altitude_m)}m</span><br>
@@ -108,12 +107,10 @@ function updateVehicleMarkers(assets) {
         } else {
             const marker = vehicleMarkers[asset_id];
             marker.setLatLng([lat, lng]);
-            const iconElem = marker.getElement();
-            if (iconElem) {
-                const inner = iconElem.querySelector('.marker-inner span');
-                if (inner) {
-                    inner.style.transform = `rotate(${heading}deg)`;
-                }
+            const el = marker.getElement();
+            if (el) {
+                const inner = el.querySelector('.marker-inner span');
+                if (inner) inner.style.transform = `rotate(${heading}deg)`;
             }
         }
     });
@@ -130,9 +127,9 @@ function renderGeofences(geofences) {
                 radius: gf.radius_meters,
                 color: color,
                 fillColor: color,
-                fillOpacity: 0.18,
+                fillOpacity: 0.12,
                 weight: 2,
-                dashArray: '4, 4'
+                dashArray: '6, 6'
             });
             circle.bindPopup(`<strong>${gf.name}</strong><br>Radius: ${gf.radius_meters}m`);
             geofenceLayerGroup.addLayer(circle);
@@ -140,11 +137,11 @@ function renderGeofences(geofences) {
             const polygon = L.polygon(gf.polygon_coords, {
                 color: color,
                 fillColor: color,
-                fillOpacity: 0.18,
+                fillOpacity: 0.12,
                 weight: 2,
-                dashArray: '4, 4'
+                dashArray: '6, 6'
             });
-            polygon.bindPopup(`<strong>${gf.name}</strong> (Polygon Zone)`);
+            polygon.bindPopup(`<strong>${gf.name}</strong> (Polygon)`);
             geofenceLayerGroup.addLayer(polygon);
         }
     });
@@ -152,7 +149,6 @@ function renderGeofences(geofences) {
 
 function drawRouteOnMap(route) {
     routeLayerGroup.clearLayers();
-
     if (!route || !route.legs) return;
 
     route.legs.forEach(leg => {
@@ -161,23 +157,23 @@ function drawRouteOnMap(route) {
 
         const polyline = L.polyline(coords, {
             color: color,
-            weight: 5,
-            opacity: 0.85,
+            weight: 4,
+            opacity: 0.9,
             lineCap: 'round',
-            dashArray: leg.mode === 'FLIGHT' ? '6, 8' : null
+            dashArray: leg.mode === 'FLIGHT' ? '8, 10' : null
         });
 
         polyline.bindPopup(`
-            <div style="color: #0F172A; font-size: 12px;">
-                <strong>${MODE_EMOJIS[leg.mode]} ${leg.mode} Leg</strong><br>
-                <span>${leg.origin.name} ➔ ${leg.destination.name}</span><br>
-                <span>Duration: ${leg.duration_minutes} mins | Dist: ${leg.distance_km} km</span>
+            <div style="color:#0F172A;font-size:12px;">
+                <strong>${MODE_EMOJIS[leg.mode]} ${leg.mode}</strong><br>
+                ${leg.origin.name} ➔ ${leg.destination.name}<br>
+                ${leg.duration_minutes} min | ${leg.distance_km} km
             </div>
         `);
         routeLayerGroup.addLayer(polyline);
     });
 
     if (route.all_polyline_coords && route.all_polyline_coords.length > 0) {
-        mapInstance.fitBounds(route.all_polyline_coords, { padding: [60, 60] });
+        mapInstance.fitBounds(route.all_polyline_coords, { padding: [80, 80] });
     }
 }
